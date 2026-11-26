@@ -48,5 +48,5 @@ def main(page: ft.Page):
 
 #ft.run(main)#, view=ft.AppView.WEB_BROWSER, port=8550)
 port = int(os.environ.get("PORT", 8550))
-#ft.run(main, view=ft.AppView.WEB_BROWSER, host="0.0.0.0", port=port)
-ft.run(main)
+ft.run(main, view=ft.AppView.WEB_BROWSER, host="0.0.0.0", port=port)
+#ft.run(main)
