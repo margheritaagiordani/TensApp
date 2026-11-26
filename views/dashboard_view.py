@@ -193,7 +193,7 @@ def build_dashboard_view(page: ft.Page, stato: dict, on_logout, on_open_nuova_ba
 
         # Delega del disegno alle singole tab modulari
         if stato["tab_attiva"] == "barca":
-            build_tab_barca(page, barca, puo_modificare, on_refresh=ricarica)
+            build_tab_barca(page, barca, puo_modificare, on_refresh=ricarica, stato=stato)
         elif stato["tab_attiva"] == "baseline":
             build_tab_baseline(page, barca, puo_modificare, on_refresh=ricarica)
         elif stato["tab_attiva"] == "vele":

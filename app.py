@@ -20,6 +20,10 @@ def main(page: ft.Page):
         "barca_selezionata_id": None,
     }
 
+    file_picker = ft.FilePicker()
+    (page.services if hasattr(page, "services") else page._services).append(file_picker)
+    stato["file_picker"] = file_picker
+
     def vai_a_login():
         build_login_view(page, stato, on_login_success=vai_a_dashboard)
 
@@ -44,4 +48,5 @@ def main(page: ft.Page):
 
 #ft.run(main)#, view=ft.AppView.WEB_BROWSER, port=8550)
 port = int(os.environ.get("PORT", 8550))
-ft.run(main, view=ft.AppView.WEB_BROWSER, host="0.0.0.0", port=port)
+#ft.run(main, view=ft.AppView.WEB_BROWSER, host="0.0.0.0", port=port)
+ft.run(main)

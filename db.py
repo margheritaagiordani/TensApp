@@ -156,3 +156,64 @@ def aggiungi_log_tensione(barca_id: str, dati_log: dict):
 
 def elimina_log_tensione(log_id: str):
     supabase.table("log_tensioni").delete().eq("id", log_id).execute()
+
+# ==============================================================================
+# GESTIONE DOCUMENTI PDF (CERTIFICATO DI STAZZA & ASSICURAZIONE)
+# ==============================================================================
+
+def get_documenti_barca(barca_id: str) -> dict:
+    """Restituisce un dizionario indicizzato per tipo ('stazza', 'assicurazione')."""
+    righe = (
+        supabase.table("documenti_barca")
+        .select("*")
+        .eq("barca_id", barca_id)
+        .execute()
+        .data
+    )
+    return {r["tipo"]: r for r in righe}
+
+
+def carica_documento_pdf(barca_id: str, tipo: str, nome_file: str, file_bytes: bytes):
+    """Carica (o sovrascrive) un PDF nello Storage e salva i metadati su DB."""
+    if tipo not in ("stazza", "assicurazione"):
+        raise ValueError("Tipo documento non valido.")
+
+    storage_path = f"{barca_id}/{tipo}.pdf"
+
+    # 1. Caricamento nel bucket privato con sovrascrittura se già presente
+    supabase.storage.from_("documenti_barche").upload(
+        path=storage_path,
+        file=file_bytes,
+        file_options={
+            "content-type": "application/pdf",
+            "upsert": "true",
+        },
+    )
+
+    # 2. Salvataggio/aggiornamento metadati nella tabella relazionale
+    record = {
+        "barca_id": barca_id,
+        "tipo": tipo,
+        "nome_file": nome_file,
+        "storage_path": storage_path,
+    }
+    res = (
+        supabase.table("documenti_barca")
+        .upsert(record, on_conflict="barca_id,tipo")
+        .execute()
+    )
+    return res.data[0]
+
+
+def get_url_download_documento(storage_path: str, scadenza_secondi: int = 3600) -> str:
+    """Genera un URL firmato temporaneo per aprire o scaricare il PDF."""
+    res = supabase.storage.from_("documenti_barche").create_signed_url(
+        storage_path, scadenza_secondi
+    )
+    return res["signedURL"]
+
+
+def elimina_documento_pdf(doc_id: str, storage_path: str):
+    """Elimina il file dallo Storage e rimuove il record dal database."""
+    supabase.storage.from_("documenti_barche").remove([storage_path])
+    supabase.table("documenti_barca").delete().eq("id", doc_id).execute()

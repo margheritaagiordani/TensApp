@@ -2,7 +2,7 @@ import flet as ft
 import db
 
 
-def build_tab_barca(page: ft.Page, barca: dict, puo_modificare: bool, on_refresh=None):
+def build_tab_barca(page: ft.Page, barca: dict, puo_modificare: bool, on_refresh=None, stato: dict = None):
     dati = barca.get("dati_regolazioni") or {}
     specs = dati.get("specifiche_fisse")
     dati_barca = dati.get("dati_barca", {})
@@ -73,8 +73,8 @@ def build_tab_barca(page: ft.Page, barca: dict, puo_modificare: bool, on_refresh
                 page.update()
 
         page.add(
-            ft.Text("Scheda Tecnica Barca (Misure in mm)", size=15, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_800),
-            ft.Row([f_nome, f_vela], spacing=10),
+            ft.Text("Scheda Tecnica Barca", size=15, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_800),
+            #ft.Row([f_nome, f_vela], spacing=10),
             ft.Row([f_cantiere, f_anno], spacing=10),
             ft.Row([f_peso, f_peso_chiglia], spacing=10),
             ft.Row([f_correttori], spacing=10),
@@ -157,5 +157,177 @@ def build_tab_barca(page: ft.Page, barca: dict, puo_modificare: bool, on_refresh
                 ft.Button("Salva Dati Barca", icon=ft.Icons.SAVE, bgcolor=ft.Colors.BLUE_700, color=ft.Colors.WHITE, width=370, on_click=salva_monotipo),
                 msg_barca,
             )
+
+# ==========================================================================
+    # SEZIONE DOCUMENTI PDF (CERTIFICATO DI STAZZA & ASSICURAZIONE)
+    # ==========================================================================
+    page.add(
+        ft.Divider(height=20),
+        ft.Text("Documenti Barca (PDF)", size=15, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_800),
+    )
+
+    docs = db.get_documenti_barca(barca["id"])
+    msg_doc = ft.Text("", size=12, color=ft.Colors.RED_600)
+    tipo_in_caricamento = {"valore": None}
+
+    file_picker = stato.get("file_picker") if stato else None
+
+    if file_picker:
+        def on_pdf_selezionato(e: ft.FilePickerResultEvent):
+            if not e.files or not tipo_in_caricamento["valore"]:
+                return
+            file_scelto = e.files[0]
+            try:
+                file_bytes = file_scelto.bytes
+                if not file_bytes and file_scelto.path:
+                    with open(file_scelto.path, "rb") as f:
+                        file_bytes = f.read()
+
+                if not file_bytes:
+                    msg_doc.value = "Impossibile leggere il contenuto del PDF selezionato."
+                    page.update()
+                    return
+
+                db.carica_documento_pdf(
+                    barca_id=barca["id"],
+                    tipo=tipo_in_caricamento["valore"],
+                    nome_file=file_scelto.name,
+                    file_bytes=file_bytes,
+                )
+                tipo_in_caricamento["valore"] = None
+                if on_refresh:
+                    on_refresh()
+            except Exception as err:
+                msg_doc.value = f"Errore caricamento PDF: {err}"
+                page.update()
+
+        file_picker.on_result = on_pdf_selezionato
+
+    tipi_documento = [
+        ("stazza", "Certificato di Stazza"),
+        ("assicurazione", "Assicurazione"),
+    ]
+
+    for tipo_key, etichetta in tipi_documento:
+        doc_esistente = docs.get(tipo_key)
+
+        azione_pick = (
+            ft.PickFiles(
+                file_picker=file_picker,
+                dialog_title=f"Seleziona PDF - {etichetta}",
+                file_type=ft.FilePickerFileType.CUSTOM,
+                allowed_extensions=["pdf"],
+                allow_multiple=False,
+                with_data=True,
+            )
+            if file_picker
+            else None
+        )
+
+        def prepara_tipo(e, t=tipo_key):
+            tipo_in_caricamento["valore"] = t
+
+        if doc_esistente:
+            url_pdf = None
+            try:
+                url_pdf = db.get_url_download_documento(doc_esistente["storage_path"])
+            except Exception:
+                url_pdf = None
+
+            def cancella_pdf(e, d_id=doc_esistente["id"], path=doc_esistente["storage_path"]):
+                try:
+                    db.elimina_documento_pdf(d_id, path)
+                    if on_refresh:
+                        on_refresh()
+                except Exception as err:
+                    msg_doc.value = f"Errore eliminazione PDF: {err}"
+                    page.update()
+
+            azioni = []
+            if url_pdf:
+                azioni.append(
+                    ft.IconButton(
+                        icon=ft.Icons.OPEN_IN_NEW,
+                        icon_color=ft.Colors.BLUE_700,
+                        tooltip="Apri / Scarica PDF",
+                        action=ft.OpenUrl(url_pdf),
+                    )
+                )
+            if puo_modificare:
+                azioni.append(
+                    ft.IconButton(
+                        icon=ft.Icons.UPLOAD_FILE,
+                        icon_color=ft.Colors.ORANGE_700,
+                        tooltip="Sostituisci PDF",
+                        action=azione_pick,
+                        on_click=prepara_tipo,
+                    )
+                )
+                azioni.append(
+                    ft.IconButton(
+                        icon=ft.Icons.DELETE_OUTLINE,
+                        icon_color=ft.Colors.RED_600,
+                        tooltip="Elimina PDF",
+                        on_click=cancella_pdf,
+                    )
+                )
+
+            card_doc = ft.Container(
+                content=ft.Row(
+                    [
+                        ft.Row(
+                            [
+                                ft.Icon(ft.Icons.PICTURE_AS_PDF, color=ft.Colors.RED_700, size=24),
+                                ft.Column(
+                                    [
+                                        ft.Text(etichetta, weight=ft.FontWeight.BOLD, size=13),
+                                        ft.Text(doc_esistente["nome_file"], size=11, color=ft.Colors.GREY_700),
+                                    ],
+                                    spacing=1,
+                                ),
+                            ]
+                        ),
+                        ft.Row(azioni, spacing=0),
+                    ],
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                ),
+                padding=10,
+                border=ft.Border.all(1, ft.Colors.GREY_300),
+                border_radius=8,
+            )
+        else:
+            btn_carica = (
+                ft.OutlinedButton(
+                    "Carica PDF",
+                    icon=ft.Icons.UPLOAD_FILE,
+                    action=azione_pick,
+                    on_click=prepara_tipo,
+                )
+                if puo_modificare
+                else ft.Text("Non caricato", size=12, italic=True, color=ft.Colors.GREY_600)
+            )
+
+            card_doc = ft.Container(
+                content=ft.Row(
+                    [
+                        ft.Column(
+                            [
+                                ft.Text(etichetta, weight=ft.FontWeight.BOLD, size=13),
+                                ft.Text("Nessun file caricato", size=11, color=ft.Colors.GREY_600),
+                            ],
+                            spacing=1,
+                        ),
+                        btn_carica,
+                    ],
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                ),
+                padding=10,
+                border=ft.Border.all(1, ft.Colors.GREY_300),
+                border_radius=8,
+            )
+
+        page.add(card_doc)
+
+    page.add(msg_doc)
 
     page.update()
