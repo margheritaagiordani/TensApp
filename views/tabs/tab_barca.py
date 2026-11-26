@@ -330,4 +330,51 @@ def build_tab_barca(page: ft.Page, barca: dict, puo_modificare: bool, on_refresh
 
     page.add(msg_doc)
 
+    #bottone per eliminare una barca
+    if barca.get("owner_id") == (stato["user"].id if stato and stato.get("user") else None):
+        def apri_conferma_elimina(e):
+            def chiudi_dialog(ev):
+                dlg.open = False
+                page.update()
+
+            def conferma_elimina(ev):
+                dlg.open = False
+                db.elimina_barca(barca["id"])
+                if stato is not None:
+                    stato["barca_selezionata_id"] = None
+                if on_refresh:
+                    on_refresh()
+
+            dlg = ft.AlertDialog(
+                modal=True,
+                title=ft.Text("Elimina barca"),
+                content=ft.Text(
+                    f"Vuoi davvero eliminare '{barca['nome_barca']}'? Verranno cancellati anche baseline, vele, log e PDF."
+                ),
+                actions=[
+                    ft.TextButton("Annulla", on_click=chiudi_dialog),
+                    ft.Button(
+                        "Elimina definitivamente",
+                        bgcolor=ft.Colors.RED_700,
+                        color=ft.Colors.WHITE,
+                        on_click=conferma_elimina,
+                    ),
+                ],
+            )
+            page.overlay.append(dlg)
+            dlg.open = True
+            page.update()
+
+        page.add(
+            ft.Divider(height=25),
+            ft.OutlinedButton(
+                "Elimina questa barca",
+                icon=ft.Icons.DELETE_FOREVER,
+                icon_color=ft.Colors.RED_700,
+                style=ft.ButtonStyle(color=ft.Colors.RED_700),
+                width=370,
+                on_click=apri_conferma_elimina,
+            ),
+        )
+
     page.update()

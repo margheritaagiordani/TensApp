@@ -42,6 +42,14 @@ def crea_nuova_barca(owner_id: str, template: dict, nome_barca: str, numero_veli
     res = supabase.table("barche").insert(nuova).execute()
     return res.data[0]
 
+def elimina_barca(barca_id: str):
+    """Elimina eventuali PDF nello Storage e poi cancella la barca (e tutto il resto a cascata)."""
+    docs = get_documenti_barca(barca_id)
+    paths = [d["storage_path"] for d in docs.values() if d.get("storage_path")]
+    if paths:
+        supabase.storage.from_("documenti_barche").remove(paths)
+
+    supabase.table("barche").delete().eq("id", barca_id).execute()
 
 def aggiorna_regolazioni(barca_id: str, dati_regolazioni: dict):
     supabase.table("barche").update({"dati_regolazioni": dati_regolazioni}).eq("id", barca_id).execute()
