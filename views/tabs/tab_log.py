@@ -13,9 +13,9 @@ def build_tab_log(page: ft.Page, barca: dict, puo_modificare: bool, on_refresh):
         l_vento = ft.TextField(label="Vento (es. 10-12 kn)", width=180, dense=True)
         l_onda = ft.TextField(label="Condizioni Onda (es. Piatta / Formata)", width=370, dense=True)
 
-        l_alte = ft.TextField(label="Alte (V1)", width=118, dense=True, keyboard_type=ft.KeyboardType.NUMBER)
-        l_basse = ft.TextField(label="Basse (D1)", width=118, dense=True, keyboard_type=ft.KeyboardType.NUMBER)
-        l_strallo = ft.TextField(label="Strallo", width=118, dense=True, keyboard_type=ft.KeyboardType.NUMBER)
+        l_alte = ft.TextField(label="Alte (V1)", width=118, dense=True, keyboard_type=ft.KeyboardType.TEXT)
+        l_basse = ft.TextField(label="Basse (D1)", width=118, dense=True, keyboard_type=ft.KeyboardType.TEXT)
+        l_strallo = ft.TextField(label="Strallo", width=118, dense=True, keyboard_type=ft.KeyboardType.TEXT)
 
         opt_rande = [ft.dropdown.Option(key="", text="Nessuna")] + [
             ft.dropdown.Option(key=v["id"], text=v["nome_vela"]) for v in vele if v["categoria"] == "randa"

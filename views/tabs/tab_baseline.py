@@ -77,9 +77,9 @@ def build_tab_baseline(page: ft.Page, barca: dict, puo_modificare: bool, on_refr
             ],
             width=180,
         )
-        b_alte = ft.TextField(label="Alte (V1)", width=118, dense=True, keyboard_type=ft.KeyboardType.NUMBER)
-        b_basse = ft.TextField(label="Basse (D1)", width=118, dense=True, keyboard_type=ft.KeyboardType.NUMBER)
-        b_strallo = ft.TextField(label="Strallo", width=118, dense=True, keyboard_type=ft.KeyboardType.NUMBER)
+        b_alte = ft.TextField(label="Alte (V1)", width=118, dense=True, keyboard_type=ft.KeyboardType.TEXT)
+        b_basse = ft.TextField(label="Basse (D1)", width=118, dense=True, keyboard_type=ft.KeyboardType.TEXT)
+        b_strallo = ft.TextField(label="Strallo", width=118, dense=True, keyboard_type=ft.KeyboardType.TEXT)
         b_primo_uso = ft.TextField(label="Primo utilizzo (AAAA-MM-GG)", value=str(date.today()), width=370, dense=True)
         b_commenti = ft.TextField(label="Commenti", width=370, dense=True, multiline=True)
         b_err = ft.Text("", color=ft.Colors.RED_600, size=12)
